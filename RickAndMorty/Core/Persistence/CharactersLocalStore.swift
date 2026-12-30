@@ -9,7 +9,13 @@ import Foundation
 import SwiftData
 
 @MainActor
-final class CharactersLocalStore {
+protocol CharactersLocalStoreProtocol {
+    func save(_ characters: [Character]) throws
+    func fetchAll() throws -> [Character]
+}
+
+@MainActor
+final class CharactersLocalStore: CharactersLocalStoreProtocol {
 
     private let modelContext: ModelContext
 
@@ -40,7 +46,12 @@ final class CharactersLocalStore {
             }
         }
 
-        try modelContext.save()
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
     }
 
     func fetchAll() throws -> [Character] {

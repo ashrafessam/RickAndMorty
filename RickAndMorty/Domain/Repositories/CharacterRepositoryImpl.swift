@@ -6,15 +6,20 @@
 //
 
 import Foundation
+import OSLog
 
 @MainActor
 final class CharactersRepositoryImpl: CharactersRepository {
     private let apiClient: any APIClientProtocol
-    private let localStore: CharactersLocalStore
+    private let localStore: any CharactersLocalStoreProtocol
+    private let logger = Logger(
+        subsystem: "com.ashraf.RickAndMorty",
+        category: "CharactersRepository"
+    )
 
     init(
         apiClient: any APIClientProtocol,
-        localStore: CharactersLocalStore
+        localStore: any CharactersLocalStoreProtocol
     ) {
         self.apiClient = apiClient
         self.localStore = localStore
@@ -26,7 +31,12 @@ final class CharactersRepositoryImpl: CharactersRepository {
             as: CharactersPage.self
         )
 
-        try localStore.save(page.results)
+        // Saving only supports offline use. If it fails, the downloaded page is still valid.
+        do {
+            try localStore.save(page.results)
+        } catch {
+            logger.error("Couldn't save characters: \(error.localizedDescription)")
+        }
 
         return page
     }
