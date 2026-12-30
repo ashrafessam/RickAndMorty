@@ -20,6 +20,8 @@ final class CharactersViewModel {
     private(set) var refreshErrorMessage: String?
     private(set) var nextPageURL: URL?
     private(set) var isLoadingNextPage = false
+    private(set) var hasLoaded = false
+    private(set) var isShowingSavedCharacters = false
     
     var searchText = ""
     var selectedSort: SortOption = .default
@@ -27,15 +29,24 @@ final class CharactersViewModel {
     
     // MARK: - Dependencies
     private let repository: any CharactersRepository
-    
-    private let charactersURL = APIConstants.baseURL
-        .appending(path: "character")
-    
+    private let searchDelay: Duration
+
+    // MARK: - Request Tracking
+    /// Goes up with every new load, so that late answers to older requests are ignored.
+    private var currentRequest = 0
+    private var loadedURL: URL?
+    private var lastRequestedName = ""
+    private var isRefreshing = false
+
     // MARK: - Initialization
-    init(repository: any CharactersRepository) {
+    init(
+        repository: any CharactersRepository,
+        searchDelay: Duration = .milliseconds(350)
+    ) {
         self.repository = repository
+        self.searchDelay = searchDelay
     }
-    
+
     // MARK: - Filter & Sort Types
     enum StatusFilter: String, CaseIterable, Identifiable {
         case all = "All"
@@ -66,132 +77,183 @@ final class CharactersViewModel {
         
         var id: String { rawValue }
     }
-    
-    
-    
+
     // MARK: - Computed Properties
-    var filteredCharacters: [Character] {
-        let filtered = characters.filter { character in
-            let matchesSearch =
-            searchText.isEmpty ||
-            character.name.localizedCaseInsensitiveContains(searchText)
-            
-            let matchesStatus =
-            selectedStatus.characterStatus == nil ||
-            character.status == selectedStatus.characterStatus
-            
-            return matchesSearch && matchesStatus
-        }
-        
+    /// The first page for the current search text and status filter.
+    var charactersURL: URL {
+        query.url
+    }
+
+    private var query: CharacterQuery {
+        CharacterQuery(
+            name: searchText,
+            status: selectedStatus.characterStatus
+        )
+    }
+
+    /// The API has no sort option, so sorting covers the characters loaded so far.
+    var sortedCharacters: [Character] {
         switch selectedSort {
         case .default:
-            return filtered
-            
+            return characters
+
         case .nameAscending:
-            return filtered.sorted {
+            return characters.sorted {
                 $0.name.localizedCompare($1.name) == .orderedAscending
             }
-            
+
         case .nameDescending:
-            return filtered.sorted {
+            return characters.sorted {
                 $0.name.localizedCompare($1.name) == .orderedDescending
             }
         }
     }
-    
+
+    /// Shown above the list when it is out of date or came from the device.
+    var noticeMessage: String? {
+        guard isShowingSavedCharacters else { return refreshErrorMessage }
+
+        return refreshErrorMessage == nil
+            ? "Couldn't reach the server. Showing saved characters."
+            : "Still can't reach the server. Showing saved characters."
+    }
+
     // MARK: - Public Methods
-    func fetchCharacters() async {
-        guard !isLoading else { return }
-        
-        isLoading = true
-        errorMessage = nil
-        
-        defer {
-            isLoading = false
+    /// Call when the search text or status filter changes. Waits briefly while the user types.
+    func loadCharactersIfNeeded() async {
+        let query = self.query
+        guard query.url != loadedURL else { return }
+
+        if query.name != lastRequestedName {
+            try? await Task.sleep(for: searchDelay)
+            guard !Task.isCancelled else { return }
         }
-        
-        do {
-            let page = try await repository.fetchCharacters(
-                from: charactersURL
-            )
-            
-            updateCharacters(with: page)
-            
-            errorMessage = nil
-            paginationErrorMessage = nil
-            refreshErrorMessage = nil
-        } catch {
-            do {
-                let cachedCharacters = try repository.fetchCachedCharacters()
-                
-                guard !cachedCharacters.isEmpty else {
-                    errorMessage = "Failed to load characters. Please try again."
-                    return
-                }
-                
-                characters = cachedCharacters
-                nextPageURL = nil
-                errorMessage = nil
-            } catch {
-                errorMessage = "Failed to load characters. Please try again."
+
+        await fetchCharacters()
+    }
+
+    func fetchCharacters() async {
+        let query = self.query
+        currentRequest += 1
+        let request = currentRequest
+
+        lastRequestedName = query.name
+        isLoading = true
+        isLoadingNextPage = false
+        errorMessage = nil
+        paginationErrorMessage = nil
+        refreshErrorMessage = nil
+
+        defer {
+            if request == currentRequest {
+                isLoading = false
             }
+        }
+
+        do {
+            let page = try await repository.fetchCharacters(from: query.url)
+
+            guard isCurrent(request, url: query.url) else { return }
+            showFirstPage(page, from: query.url)
+        } catch {
+            guard isCurrent(request, url: query.url) else { return }
+            showSavedCharacters(for: query)
         }
     }
-    
+
     func loadNextPage() async {
-        guard !isLoading, !isLoadingNextPage, nextPageURL != nil else {
+        guard
+            !isLoading,
+            !isLoadingNextPage,
+            !isRefreshing,
+            let url = nextPageURL
+        else {
             return
         }
-        
-        let initialFilteredCount = filteredCharacters.count
-        
+
+        let request = currentRequest
+
         paginationErrorMessage = nil
         isLoadingNextPage = true
-        
+
         defer {
-            isLoadingNextPage = false
-        }
-        
-        do {
-            while let url = nextPageURL,
-                  filteredCharacters.count <= initialFilteredCount {
-                
-                let page = try await repository.fetchCharacters(from: url)
-                
-                var existingIDs = Set(characters.map(\.id))
-                
-                let newCharacters = page.results.filter { character in
-                    existingIDs.insert(character.id).inserted
-                }
-                
-                characters.append(contentsOf: newCharacters)
-                nextPageURL = page.info.next.flatMap { URL(string: $0) }
+            if request == currentRequest {
+                isLoadingNextPage = false
             }
+        }
+
+        do {
+            let page = try await repository.fetchCharacters(from: url)
+            guard request == currentRequest else { return }
+
+            var existingIDs = Set(characters.map(\.id))
+
+            let newCharacters = page.results.filter { character in
+                existingIDs.insert(character.id).inserted
+            }
+
+            characters.append(contentsOf: newCharacters)
+            nextPageURL = page.info.next.flatMap { URL(string: $0) }
         } catch {
+            guard request == currentRequest, !Task.isCancelled else { return }
             paginationErrorMessage =
             "Failed to load more characters. Please try again."
         }
     }
+
     func refreshCharacters() async {
-        guard !isLoading, !isLoadingNextPage else { return }
-        
+        guard !isLoading, !isLoadingNextPage, !isRefreshing else { return }
+
+        let request = currentRequest
+        let url = charactersURL
+
         refreshErrorMessage = nil
+        isRefreshing = true
+        defer { isRefreshing = false }
+
         do {
-            
-            let page = try await repository.fetchCharacters(from: charactersURL)
-            
-            updateCharacters(with: page)
-            
-            paginationErrorMessage = nil
-            refreshErrorMessage = nil
-            errorMessage = nil
+            let page = try await repository.fetchCharacters(from: url)
+
+            guard isCurrent(request, url: url) else { return }
+            showFirstPage(page, from: url)
         } catch {
+            guard isCurrent(request, url: url) else { return }
             refreshErrorMessage = "Failed to refresh characters. Please try again."
         }
     }
+
     // MARK: - Private Methods
-    private func updateCharacters(with page: CharactersPage) {
+    /// False when a newer request has started, the search has changed, or the task was cancelled.
+    private func isCurrent(_ request: Int, url: URL) -> Bool {
+        request == currentRequest && url == charactersURL && !Task.isCancelled
+    }
+
+    private func showFirstPage(_ page: CharactersPage, from url: URL) {
         characters = page.results
         nextPageURL = page.info.next.flatMap { URL(string: $0) }
+        loadedURL = url
+        hasLoaded = true
+        isShowingSavedCharacters = false
+        errorMessage = nil
+        paginationErrorMessage = nil
+        refreshErrorMessage = nil
+    }
+
+    private func showSavedCharacters(for query: CharacterQuery) {
+        hasLoaded = true
+
+        let savedCharacters = (try? repository.fetchCachedCharacters()) ?? []
+
+        guard !savedCharacters.isEmpty else {
+            loadedURL = nil
+            isShowingSavedCharacters = false
+            errorMessage = "Failed to load characters. Please try again."
+            return
+        }
+
+        characters = savedCharacters.filter { query.matches($0) }
+        nextPageURL = nil
+        loadedURL = query.url
+        isShowingSavedCharacters = true
     }
 }

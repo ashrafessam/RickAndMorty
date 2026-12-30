@@ -9,7 +9,13 @@ import Foundation
 import SwiftData
 
 @MainActor
-final class CharactersLocalStore {
+protocol CharactersLocalStoreProtocol {
+    func save(_ characters: [Character]) throws
+    func fetchAll() throws -> [Character]
+}
+
+@MainActor
+final class CharactersLocalStore: CharactersLocalStoreProtocol {
 
     private let modelContext: ModelContext
 
@@ -33,6 +39,7 @@ final class CharactersLocalStore {
                 cachedCharacter.originName = character.origin.name
                 cachedCharacter.locationName = character.location.name
                 cachedCharacter.imageURL = character.image?.absoluteString
+                cachedCharacter.episodeURLs = character.episode.joined(separator: "\n")
             } else {
                 let cachedCharacter = CachedCharacter(character: character)
                 modelContext.insert(cachedCharacter)
@@ -40,7 +47,12 @@ final class CharactersLocalStore {
             }
         }
 
-        try modelContext.save()
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
     }
 
     func fetchAll() throws -> [Character] {

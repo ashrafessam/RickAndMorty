@@ -1,91 +1,108 @@
+# Rick and Morty Characters
 
-# Rick & Morty Characters
+A native iOS app, built with SwiftUI, for browsing characters from the public [Rick and Morty API](https://rickandmortyapi.com). It loads characters page by page, keeps a local copy for offline use, and shows each character's details and episodes.
 
-A SwiftUI app that browses characters from the [Rick and Morty API](https://rickandmortyapi.com):
-search, status filter, sorting, pagination, offline caching, and a character detail screen with episodes.
+I built it as a personal sample project to show how I structure, test and document a small iOS app.
 
-## Screenshots & Demo
+## Screenshots
 
-Watch the demo video and screenshots in the Screenshots folder
+| Characters | Details | Episodes |
+| :---: | :---: | :---: |
+| <img src="Screenshots/characters.png" width="240" alt="List of characters with avatar, species and status"> | <img src="Screenshots/details.png" width="240" alt="Character detail screen"> | <img src="Screenshots/episodes.png" width="240" alt="Episodes for a character"> |
 
+These screenshots use the app's sample data mode, with invented people and drawn avatars. To use it, add `-UseSampleData` to the scheme's launch arguments.
 
-## Setup Instructions
+## Features
 
-### Requirements
-- Xcode 16.0 or later
-- iOS 18.0 or later
-- Swift 6.0 or later
+- Character list that loads more as you scroll, without duplicates
+- Search by name and filter by status across every character in the API
+- Sort by name
+- Pull to refresh
+- Character details with species, gender, origin, location and episodes
+- Separate loading and error states for the first load, the next page, refresh and episodes, each with a retry
+- Characters saved with SwiftData and shown, with a notice, when the server cannot be reached
+- Image downsampling and caching
 
-### Build steps
-1. Clone the repository: `git clone https://github.com/ashrafessam/RickAndMorty`
-2. Open `RickAndMorty.xcodeproj`.
-3. Select the `RickAndMorty` scheme and an iOS 18+ simulator or device.
-4. Run with `Cmd + R`. Run unit tests with `Cmd + U`.
+## Architecture
 
-### Dependency installation
-Dependencies are managed with Swift Package Manager and resolve automatically when the project is opened
-(if not: File > Packages > Resolve Package Versions).
+The app uses MVVM with a repository layer. View models depend on repository protocols, so they can be tested without a network or a database.
 
-| Package | Version | Purpose 
-| [Kingfisher](https://github.com/onevcat/Kingfisher) | 8.14.0 | Image loading and caching (memory + disk) |
-
-No API key or other setup is required.
-
-## Architecture Overview
-
-### Pattern: MVVM + Repository
-- View (SwiftUI): renders state and forwards user actions.
-- ViewModel (`@MainActor @Observable`): owns screen state (loading, errors, pagination, search, filter, sort)
-  and depends only on repository protocols.
-- Repository: single source of data for the ViewModel. Fetches from the network and caches
-  results locally (SwiftData) for offline fallback.
-- Core: `APIClient` (URLSession + async/await) and `CharactersLocalStore` (SwiftData).
-
-Data flow: `View -> ViewModel -> Repository -> APIClient / LocalStore`
-
-### Folder structure
 ```
-.
-├── README.md
-├── RickAndMorty.xcodeproj
-├── RickAndMorty/            # App source
-│   ├── App/                 # App entry point and dependency wiring
-│   ├── Core/
-│   │   ├── Networking/      # APIClient, APIConstants, APIError
-│   │   └── Persistence/     # CachedCharacter, CharactersLocalStore (SwiftData)
-│   ├── Domain/
-│   │   ├── Models/          # Character, CharactersPage, CharacterStatus, Episode
-│   │   └── Repositories/    # Repository protocols and implementations
-│   ├── Features/
-│   │   ├── CharacterList/   # CharactersView, CharactersViewModel, CharacterCell
-│   │   └── CharacterDetail/ # CharacterDetailView, CharacterDetailViewModel
-│   └── Resources/           # Assets
-├── RickAndMortyTests/       # Unit tests
-├── RickAndMortyUITests/     # UI tests
-└── Screenshots/             # Screenshots used in this README
+View  ->  ViewModel  ->  Repository  ->  APIClient (network)
+                                     ->  CharactersLocalStore (SwiftData)
 ```
 
-### Dependency management
-- Constructor injection throughout. ViewModels and repositories depend on protocols
-  (`CharactersRepository`, `EpisodesRepository`, `APIClientProtocol`), never on concrete types.
-- Protocols let ViewModels be unit tested with mock repositories, with no network or database.
-- Third-party dependencies are managed with Swift Package Manager.
-- Navigation uses `NavigationStack`.
+- **Views** show state and pass user actions on.
+- **View models** are `@MainActor` and `@Observable`. They own loading, errors, pagination, search, filter and sort.
+- **Repositories** fetch from the API and save characters locally.
+- **APIClient** wraps `URLSession` with async/await and typed errors.
 
-## Assumptions
-- The API is public and needs no authentication. Pagination follows the `info.next` URL returned by the API.
-- If a network request fails, the app falls back to locally cached characters.
-- The same `Character` model is used across layers (no separate DTO/domain mapping). This is a deliberate
-  choice to avoid boilerplate at this scope.
-- Minimum supported version is iOS 18.0.
+```
+RickAndMorty/
+├── App/                 # Entry point and dependency setup
+├── Core/
+│   ├── Networking/      # APIClient, APIConstants, APIError
+│   └── Persistence/     # CachedCharacter, CharactersLocalStore
+├── Domain/
+│   ├── Models/          # Character, CharacterQuery, CharactersPage, CharacterStatus, Episode
+│   └── Repositories/    # Protocols and implementations
+├── SampleData/          # Debug-only sample people for screenshots
+├── Features/
+│   ├── CharacterList/   # List screen, view model and row
+│   └── CharacterDetail/ # Detail screen and view model
+└── Resources/           # Assets
+RickAndMortyTests/       # Unit tests and mocks
+```
 
-## Accessibility & Appearance
-- Text uses system text styles and scales with Dynamic Type.
-- Status is conveyed with text, not color alone.
-- Semantic colors are used, so Light and Dark Mode are both supported.
+### Design choices
 
-## Testing
-Unit tests use mock implementations of the repository protocols to cover ViewModel behavior.
+- One `Character` model is used across layers. Separate network and domain models would add code without a benefit at this size.
+- Search and filter are sent to the API, so results are not limited to the pages already on screen.
+- Pagination follows the `next` URL returned by the API instead of building page numbers in the app.
+- Dependencies are passed through initializers, with no dependency injection library.
 
-## Known Limitations
-- Sorting and filtering apply only to the characters loaded so far.
+## Technologies
+
+| Area | Used |
+| --- | --- |
+| Language | Swift 6 language mode in the app target |
+| Interface | SwiftUI, NavigationStack |
+| State | Observation (`@Observable`) |
+| Networking | URLSession, async/await, Codable |
+| Storage | SwiftData |
+| Images | [Kingfisher](https://github.com/onevcat/Kingfisher) 8.14.0, through Swift Package Manager |
+| Tests | Swift Testing |
+
+## Setup
+
+Requirements: iOS 18.6 or later, and Xcode 27.
+
+1. Clone the repository:
+   ```
+   git clone https://github.com/ashrafessam/RickAndMorty.git
+   ```
+2. Open `RickAndMorty.xcodeproj`. Kingfisher downloads automatically.
+3. Choose the `RickAndMorty` scheme and a simulator.
+4. Press `Cmd + R` to run, or `Cmd + U` to run the tests.
+
+No API key is needed. To run on a physical iPhone, select your own team under Signing & Capabilities.
+
+## Tests
+
+Unit tests cover:
+
+- The API client: valid data, a server error and invalid JSON
+- The character list: first load, refresh, pagination, duplicate removal, and the offline fallback
+- Search and filter requests, searches with no matches, and searching saved characters
+- Saving characters, and continuing when saving fails
+- What the user sees when a request fails, with and without saved characters
+
+## Known limitations
+
+- Sorting covers the characters loaded so far, because the API has no sort option.
+- Episode details are not saved, so they need a connection.
+- The detail screen does not have tests yet.
+
+## Credits
+
+Data and images come from the [Rick and Morty API](https://rickandmortyapi.com). This is an unofficial sample project. Rick and Morty names and artwork belong to their respective owners.

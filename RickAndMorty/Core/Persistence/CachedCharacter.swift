@@ -19,6 +19,10 @@ final class CachedCharacter {
     var locationName: String
     var imageURL: String?
 
+    /// Episode addresses, one per line. The default value lets databases
+    /// created by earlier versions of the app open without a custom migration.
+    var episodeURLs: String = ""
+
     init(
         id: Int,
         name: String,
@@ -27,7 +31,8 @@ final class CachedCharacter {
         gender: String,
         originName: String,
         locationName: String,
-        imageURL: String?
+        imageURL: String?,
+        episodeURLs: String
     ) {
         self.id = id
         self.name = name
@@ -37,6 +42,7 @@ final class CachedCharacter {
         self.originName = originName
         self.locationName = locationName
         self.imageURL = imageURL
+        self.episodeURLs = episodeURLs
     }
     
     
@@ -50,7 +56,7 @@ final class CachedCharacter {
             origin: .init(name: originName),
             location: .init(name: locationName),
             image: imageURL.flatMap(URL.init(string:)),
-            episode: []
+            episode: episodeURLs.split(separator: "\n").map(String.init)
         )
     }
     
@@ -64,7 +70,8 @@ final class CachedCharacter {
             gender: character.gender,
             originName: character.origin.name,
             locationName: character.location.name,
-            imageURL: character.image?.absoluteString
+            imageURL: character.image?.absoluteString,
+            episodeURLs: character.episode.joined(separator: "\n")
         )
     }
 

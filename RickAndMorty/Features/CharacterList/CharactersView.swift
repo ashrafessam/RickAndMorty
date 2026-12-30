@@ -22,7 +22,7 @@ struct CharactersView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if viewModel.isLoading {
+                if viewModel.isLoading || !viewModel.hasLoaded {
                     ProgressView("Loading characters...")
                 } else if let errorMessage = viewModel.errorMessage {
                     ContentUnavailableView {
@@ -40,24 +40,36 @@ struct CharactersView: View {
                         }
                     }
                 } else if viewModel.characters.isEmpty {
-                    ContentUnavailableView(
-                        "No characters found",
-                        systemImage: "person.slash",
-                        description: Text(
-                            "There are no characters to display."
+                    ContentUnavailableView {
+                        Label("No Characters Found", systemImage: "person.slash")
+                    } description: {
+                        Text(
+                            viewModel.isShowingSavedCharacters
+                                ? "Couldn't reach the server, and no saved characters match."
+                                : "Try another name or status."
                         )
-                    )
+                    } actions: {
+                        if viewModel.isShowingSavedCharacters {
+                            Button("Try Again") {
+                                Task {
+                                    await viewModel.fetchCharacters()
+                                }
+                            }
+                        }
+                    }
                 } else {
                     List {
-                        if let refreshError = viewModel.refreshErrorMessage {
+                        if let notice = viewModel.noticeMessage {
                             Section {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Label(
-                                        refreshError,
-                                        systemImage: "exclamationmark.triangle"
+                                        notice,
+                                        systemImage: viewModel.isShowingSavedCharacters
+                                            ? "wifi.slash"
+                                            : "exclamationmark.triangle"
                                     )
                                     
-                                    Button("Try Refresh Again") {
+                                    Button("Try Again") {
                                         Task {
                                             await viewModel.refreshCharacters()
                                         }
@@ -66,7 +78,7 @@ struct CharactersView: View {
                             }
                         }
                         
-                        ForEach(viewModel.filteredCharacters) { character in
+                        ForEach(viewModel.sortedCharacters) { character in
                             NavigationLink {
                                 CharacterDetailView(
                                     character: character,
@@ -78,7 +90,7 @@ struct CharactersView: View {
                             .buttonStyle(.plain)
                             .onAppear {
                                 guard
-                                    character.id == viewModel.filteredCharacters.last?.id,
+                                    character.id == viewModel.sortedCharacters.last?.id,
                                     viewModel.nextPageURL != nil,
                                     !viewModel.isLoadingNextPage,
                                     viewModel.paginationErrorMessage == nil
@@ -140,7 +152,7 @@ struct CharactersView: View {
                             }
                         }
                     } label: {
-                        Label("Sort", systemImage: "arrow.up.arrow.down.up")
+                        Label("Sort", systemImage: "arrow.up.arrow.down")
                     }
                 }
 
@@ -166,8 +178,8 @@ struct CharactersView: View {
                 }
             }
         }
-        .task {
-            await viewModel.fetchCharacters()
+        .task(id: viewModel.charactersURL) {
+            await viewModel.loadCharactersIfNeeded()
         }
     }
 }

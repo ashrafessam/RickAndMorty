@@ -24,6 +24,21 @@ private struct CharactersRootView: View {
     private let apiClient = APIClient()
 
     var body: some View {
+        #if DEBUG
+        if SampleData.isEnabled {
+            CharactersView(
+                repository: SampleCharactersRepository(),
+                episodesRepository: SampleEpisodesRepository()
+            )
+        } else {
+            liveView
+        }
+        #else
+        liveView
+        #endif
+    }
+
+    private var liveView: some View {
         CharactersView(
             repository: CharactersRepositoryImpl(
                 apiClient: apiClient,
