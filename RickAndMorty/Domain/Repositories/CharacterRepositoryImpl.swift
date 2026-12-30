@@ -26,10 +26,17 @@ final class CharactersRepositoryImpl: CharactersRepository {
     }
 
     func fetchCharacters(from url: URL) async throws -> CharactersPage {
-        let page = try await apiClient.request(
-            from: url,
-            as: CharactersPage.self
-        )
+        let page: CharactersPage
+
+        do {
+            page = try await apiClient.request(
+                from: url,
+                as: CharactersPage.self
+            )
+        } catch APIError.httpError(statusCode: 404) where url.query() != nil {
+            // The API answers 404 when a search or filter has no matches.
+            return .empty
+        }
 
         // Saving only supports offline use. If it fails, the downloaded page is still valid.
         do {

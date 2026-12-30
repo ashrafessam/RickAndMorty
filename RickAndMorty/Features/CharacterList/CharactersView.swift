@@ -22,7 +22,7 @@ struct CharactersView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if viewModel.isLoading {
+                if viewModel.isLoading || !viewModel.hasLoaded {
                     ProgressView("Loading characters...")
                 } else if let errorMessage = viewModel.errorMessage {
                     ContentUnavailableView {
@@ -41,10 +41,10 @@ struct CharactersView: View {
                     }
                 } else if viewModel.characters.isEmpty {
                     ContentUnavailableView(
-                        "No characters found",
+                        "No Characters Found",
                         systemImage: "person.slash",
                         description: Text(
-                            "There are no characters to display."
+                            "Try another name or status."
                         )
                     )
                 } else {
@@ -66,7 +66,7 @@ struct CharactersView: View {
                             }
                         }
                         
-                        ForEach(viewModel.filteredCharacters) { character in
+                        ForEach(viewModel.sortedCharacters) { character in
                             NavigationLink {
                                 CharacterDetailView(
                                     character: character,
@@ -78,7 +78,7 @@ struct CharactersView: View {
                             .buttonStyle(.plain)
                             .onAppear {
                                 guard
-                                    character.id == viewModel.filteredCharacters.last?.id,
+                                    character.id == viewModel.sortedCharacters.last?.id,
                                     viewModel.nextPageURL != nil,
                                     !viewModel.isLoadingNextPage,
                                     viewModel.paginationErrorMessage == nil
@@ -166,8 +166,8 @@ struct CharactersView: View {
                 }
             }
         }
-        .task {
-            await viewModel.fetchCharacters()
+        .task(id: viewModel.charactersURL) {
+            await viewModel.loadCharactersIfNeeded()
         }
     }
 }
