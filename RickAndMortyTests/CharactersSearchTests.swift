@@ -111,5 +111,25 @@ struct CharactersSearchTests {
         await viewModel.loadCharactersIfNeeded()
 
         #expect(viewModel.characters.map(\.name) == ["Omar"])
+        #expect(viewModel.isShowingSavedCharacters)
+        #expect(viewModel.noticeMessage != nil)
+    }
+
+    @Test
+    func removesOfflineNoticeAfterSuccessfulRefresh() async {
+        let repository = MockCharactersRepository()
+        repository.results = [
+            .failure(APIError.invalidResponse),
+            .success(.stub(results: [.stub(id: 1)]))
+        ]
+        repository.cachedCharacters = [.stub(id: 1)]
+        let viewModel = CharactersViewModel(repository: repository)
+
+        await viewModel.fetchCharacters()
+        #expect(viewModel.noticeMessage != nil)
+
+        await viewModel.refreshCharacters()
+        #expect(viewModel.noticeMessage == nil)
+        #expect(!viewModel.isShowingSavedCharacters)
     }
 }

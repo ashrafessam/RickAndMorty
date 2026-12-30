@@ -39,6 +39,7 @@ final class CharactersLocalStore: CharactersLocalStoreProtocol {
                 cachedCharacter.originName = character.origin.name
                 cachedCharacter.locationName = character.location.name
                 cachedCharacter.imageURL = character.image?.absoluteString
+                cachedCharacter.episodeURLs = character.episode.joined(separator: "\n")
             } else {
                 let cachedCharacter = CachedCharacter(character: character)
                 modelContext.insert(cachedCharacter)

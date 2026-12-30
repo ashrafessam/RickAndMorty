@@ -21,6 +21,7 @@ final class CharactersViewModel {
     private(set) var nextPageURL: URL?
     private(set) var isLoadingNextPage = false
     private(set) var hasLoaded = false
+    private(set) var isShowingSavedCharacters = false
     
     var searchText = ""
     var selectedSort: SortOption = .default
@@ -106,6 +107,15 @@ final class CharactersViewModel {
                 $0.name.localizedCompare($1.name) == .orderedDescending
             }
         }
+    }
+
+    /// Shown above the list when it is out of date or came from the device.
+    var noticeMessage: String? {
+        guard isShowingSavedCharacters else { return refreshErrorMessage }
+
+        return refreshErrorMessage == nil
+            ? "Couldn't reach the server. Showing saved characters."
+            : "Still can't reach the server. Showing saved characters."
     }
 
     // MARK: - Public Methods
@@ -223,6 +233,7 @@ final class CharactersViewModel {
         nextPageURL = page.info.next.flatMap { URL(string: $0) }
         loadedURL = url
         hasLoaded = true
+        isShowingSavedCharacters = false
         errorMessage = nil
         paginationErrorMessage = nil
         refreshErrorMessage = nil
@@ -235,6 +246,7 @@ final class CharactersViewModel {
 
         guard !savedCharacters.isEmpty else {
             loadedURL = nil
+            isShowingSavedCharacters = false
             errorMessage = "Failed to load characters. Please try again."
             return
         }
@@ -242,5 +254,6 @@ final class CharactersViewModel {
         characters = savedCharacters.filter { query.matches($0) }
         nextPageURL = nil
         loadedURL = query.url
+        isShowingSavedCharacters = true
     }
 }

@@ -121,9 +121,11 @@ struct CharacterDetailView: View {
                 }
             } else if viewModel.episodes.isEmpty {
                 ContentUnavailableView(
-                    "No Episodes",
+                    "Episodes Unavailable",
                     systemImage: "tv",
-                    description: Text("No episodes are available for this character.")
+                    description: Text(
+                        "Episode information wasn't saved for this character. Refresh the list when you're online."
+                    )
                 )
             } else {
                 LazyVStack(spacing: 10) {

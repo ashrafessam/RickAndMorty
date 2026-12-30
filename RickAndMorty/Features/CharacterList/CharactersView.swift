@@ -40,24 +40,36 @@ struct CharactersView: View {
                         }
                     }
                 } else if viewModel.characters.isEmpty {
-                    ContentUnavailableView(
-                        "No Characters Found",
-                        systemImage: "person.slash",
-                        description: Text(
-                            "Try another name or status."
+                    ContentUnavailableView {
+                        Label("No Characters Found", systemImage: "person.slash")
+                    } description: {
+                        Text(
+                            viewModel.isShowingSavedCharacters
+                                ? "Couldn't reach the server, and no saved characters match."
+                                : "Try another name or status."
                         )
-                    )
+                    } actions: {
+                        if viewModel.isShowingSavedCharacters {
+                            Button("Try Again") {
+                                Task {
+                                    await viewModel.fetchCharacters()
+                                }
+                            }
+                        }
+                    }
                 } else {
                     List {
-                        if let refreshError = viewModel.refreshErrorMessage {
+                        if let notice = viewModel.noticeMessage {
                             Section {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Label(
-                                        refreshError,
-                                        systemImage: "exclamationmark.triangle"
+                                        notice,
+                                        systemImage: viewModel.isShowingSavedCharacters
+                                            ? "wifi.slash"
+                                            : "exclamationmark.triangle"
                                     )
                                     
-                                    Button("Try Refresh Again") {
+                                    Button("Try Again") {
                                         Task {
                                             await viewModel.refreshCharacters()
                                         }
