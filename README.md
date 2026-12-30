@@ -6,9 +6,11 @@ I built it as a personal sample project to show how I structure, test and docume
 
 ## Screenshots
 
-| Characters | Details | Episodes | Error and retry |
-| :---: | :---: | :---: | :---: |
-| <img src="Screenshots/1-character-list.png" width="200" alt="List of characters with photo, species and status"> | <img src="Screenshots/2-character-details.png" width="200" alt="Character detail screen"> | <img src="Screenshots/3-details.png" width="200" alt="Episodes for a character"> | <img src="Screenshots/6-no-internet-connection.jpeg" width="200" alt="Error message with a Retry button"> |
+| Characters | Details | Episodes |
+| :---: | :---: | :---: |
+| <img src="Screenshots/characters.png" width="240" alt="List of characters with avatar, species and status"> | <img src="Screenshots/details.png" width="240" alt="Character detail screen"> | <img src="Screenshots/episodes.png" width="240" alt="Episodes for a character"> |
+
+These screenshots use the app's sample data mode, with invented people and drawn avatars. To use it, add `-UseSampleData` to the scheme's launch arguments.
 
 ## Features
 
