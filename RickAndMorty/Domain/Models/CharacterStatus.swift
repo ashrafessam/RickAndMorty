@@ -11,4 +11,8 @@ enum CharacterStatus: String, Decodable {
     case alive = "Alive"
     case dead = "Dead"
     case unknown = "unknown"
+
+    var displayName: String {
+        rawValue.capitalized
+    }
 }

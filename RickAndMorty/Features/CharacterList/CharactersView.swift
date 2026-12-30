@@ -140,7 +140,7 @@ struct CharactersView: View {
                             }
                         }
                     } label: {
-                        Label("Sort", systemImage: "arrow.up.arrow.down.up")
+                        Label("Sort", systemImage: "arrow.up.arrow.down")
                     }
                 }
 

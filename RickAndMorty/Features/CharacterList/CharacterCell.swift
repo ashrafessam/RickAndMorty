@@ -54,7 +54,7 @@ struct CharacterCell: View {
                         .fill(statusColor)
                         .frame(width: 8, height: 8)
                     
-                    Text(character.status.rawValue.capitalized)
+                    Text(character.status.displayName)
                         .font(.caption)
                 }
                 

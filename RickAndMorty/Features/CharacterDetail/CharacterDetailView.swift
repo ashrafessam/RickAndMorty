@@ -41,7 +41,7 @@ struct CharacterDetailView: View {
                     .font(.largeTitle.bold())
                 
                 Label {
-                    Text(character.status.rawValue)
+                    Text(character.status.displayName)
                 } icon: {
                     Circle()
                         .fill(statusColor)
