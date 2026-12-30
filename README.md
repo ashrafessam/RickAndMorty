@@ -44,6 +44,7 @@ RickAndMorty/
 ├── Domain/
 │   ├── Models/          # Character, CharacterQuery, CharactersPage, CharacterStatus, Episode
 │   └── Repositories/    # Protocols and implementations
+├── SampleData/          # Debug-only sample people for screenshots
 ├── Features/
 │   ├── CharacterList/   # List screen, view model and row
 │   └── CharacterDetail/ # Detail screen and view model
